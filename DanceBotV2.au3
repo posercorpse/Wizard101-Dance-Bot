@@ -6,9 +6,20 @@
 #AutoIt3Wrapper_Add_Constants=n
 #EndRegion ;**** Directives created by AutoIt3Wrapper_GUI ****
 #include <Array.au3>
+#include <Misc.au3>
+#include <ScreenCapture.au3>
 ;Credits to Zachary King and Ben Coombe for this project
 ;Fix/Addon Release by St. Jimmy
 WinActivate("Wizard101")
+;Only one copy may run at a time (two copies at once both press keys and scramble the inputs)
+If _Singleton("DanceBotV2Diag", 1) = 0 Then
+   MsgBox(48, "Dance Bot already running", "Another copy of the Dance Bot is already running. Close it first (right-click the green AutoIt icon in the system tray and choose Exit), then start this again.")
+   Exit
+EndIf
+;CALIBRATION: saves screenshots of the arrow area into a "captures" folder so detection can be tuned. Set to False to turn off.
+Local $Calibrate = True
+Local $iCaps = 0
+Local $tCap = TimerInit()
 ;Diagnostic startup popup: proves which file is running and whether the log can be written next to it
 Local $iLogTest = FileWriteLine(@ScriptDir & "\DanceBot_log.txt", "startup " & @HOUR & ":" & @MIN & ":" & @SEC)
 Local $sLogWhere = @ScriptDir & "\DanceBot_log.txt"
@@ -71,6 +82,10 @@ While $Loop <= $Times
    WEnd
    ConsoleWrite("...Dance Loaded")
    _Log("Dance loaded, starting move detection")
+   If $Calibrate Then
+	  DirCreate(@ScriptDir & "\captures")
+	  _ScreenCapture_Capture(@ScriptDir & "\captures\00_full_window.png", $ClientPos[0], $ClientPos[1], $ClientPos[0] + $ClientPos[2], $ClientPos[1] + $ClientPos[3], False)
+   EndIf
    For $Round = 2 to 6
 	  Local $Moves = 0
 	  Local $tLog = TimerInit()
@@ -79,6 +94,11 @@ While $Loop <= $Times
 		 If TimerDiff($tLog) > 3000 Then
 			_LogPixels($ClientPos, "round " & $Round & ", no new move for 3s (moves so far: " & $Moves & ")")
 			$tLog = TimerInit()
+		 EndIf
+		 If $Calibrate And $iCaps < 60 And TimerDiff($tCap) > 250 Then
+			$iCaps += 1
+			_ScreenCapture_Capture(@ScriptDir & "\captures\r" & $Round & "_" & StringFormat("%03d", $iCaps) & "_" & @HOUR & @MIN & @SEC & ".png", $ClientPos[0] + 260, $ClientPos[1] + 440, $ClientPos[0] + 560, $ClientPos[1] + 630, False)
+			$tCap = TimerInit()
 		 EndIf
 		 PixelSearch($ClientPos[0] + 403, $ClientPos[1] + 560, $ClientPos[0] + 403, $ClientPos[1] + 560, 0xF4E940, 15)
 		 If Not(@error) Then
