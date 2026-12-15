@@ -90,22 +90,22 @@ While $Loop <= $Times
 	  For $i = 0 to $Moves
 		 If $MoveArray[$i] == "Down" Then
 			ConsoleWrite("Sending Down, ")
-			Send("s")
+			_PressKey("s")
 			$Delay = Random(250,450)
 			Sleep($Delay)
 		 ElseIf $MoveArray[$i] == "Up" Then
 			ConsoleWrite("Sending Up, ")
-			Send("w")
+			_PressKey("w")
 			$Delay = Random(250,450)
 			Sleep($Delay)
 		 ElseIf $MoveArray[$i] == "Right" Then
 			ConsoleWrite("Sending Right, ")
-			Send("d")
+			_PressKey("d")
 			$Delay = Random(250,450)
 			Sleep($Delay)
 		 ElseIf $MoveArray[$i] == "Left" Then
 			ConsoleWrite("Sending Left, ")
-			Send("a")
+			_PressKey("a")
 			$Delay = Random(250,450)
 			Sleep($Delay)
 		 EndIf
@@ -148,6 +148,18 @@ While $Loop <= $Times
 	  EndIf
    EndIf
 WEnd
+
+;Fix for "directional inputs not working" (issue #1): a plain Send("w") only holds the key for ~5ms,
+;which the game can miss. Hold each key down long enough to register, and make sure the game has focus.
+Func _PressKey($sKey)
+   If Not WinActive("Wizard101") Then
+	  WinActivate("Wizard101")
+	  WinWaitActive("Wizard101", "", 2)
+   EndIf
+   Send("{" & $sKey & " down}")
+   Sleep(75)
+   Send("{" & $sKey & " up}")
+EndFunc
 
 Func _Exit()
    ProcessClose("DanceBot.au3")
