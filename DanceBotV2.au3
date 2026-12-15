@@ -19,6 +19,7 @@ $Times = Floor($Times/$Age)
 Local $Energy = InputBox("Do you want to buy energy when you run out?", "Y or N")
 WinActivate("Wizard101")
 Local $ClientPos = WinGetPos("Wizard101")
+_Log("DIAGNOSTIC BUILD (fix-directional-inputs). Window x,y,w,h = " & $ClientPos[0] & "," & $ClientPos[1] & "," & $ClientPos[2] & "," & $ClientPos[3])
 While $Loop <= $Times
    Send("x")
    Sleep(300)
@@ -43,26 +44,47 @@ While $Loop <= $Times
    Sleep(250)
    Local $MoveArray[7] = []
    ;first break point fixed 7-20-19 St. Jimmy
+   _Log("Clicked into dance, waiting for load screen to end")
+   Local $tLoad = TimerInit()
    While PixelGetColor($ClientPos[0] + 332, $ClientPos[1] + 209) = 0x8B0C30
+	  If TimerDiff($tLoad) > 3000 Then
+		 _LogPixels($ClientPos, "still on load screen")
+		 $tLoad = TimerInit()
+	  EndIf
 	  Sleep(20)
    WEnd
    ;pixelsearch check for exit button in dance to verify client has loaded, 10-17-20 by St. Jimmy
    ConsoleWrite("Entering Dance... ")
+   _Log("Load screen over, waiting for dance to load")
+   Local $tWait = TimerInit()
    While Not PixelGetColor($ClientPos[0] + 787, $ClientPos[1] + 609) = 0xEF0000
+	  If TimerDiff($tWait) > 3000 Then
+		 _LogPixels($ClientPos, "still waiting for dance to load")
+		 $tWait = TimerInit()
+	  EndIf
 	  Sleep(50)
    WEnd
    ConsoleWrite("...Dance Loaded")
+   _Log("Dance loaded, starting move detection")
    For $Round = 2 to 6
 	  Local $Moves = 0
+	  Local $tLog = TimerInit()
+	  _Log("Round " & $Round & ": looking for " & ($Round + 1) & " moves")
 	  While $Moves <= $Round
+		 If TimerDiff($tLog) > 3000 Then
+			_LogPixels($ClientPos, "round " & $Round & ", no new move for 3s (moves so far: " & $Moves & ")")
+			$tLog = TimerInit()
+		 EndIf
 		 PixelSearch($ClientPos[0] + 403, $ClientPos[1] + 560, $ClientPos[0] + 403, $ClientPos[1] + 560, 0xF4E940, 15)
 		 If Not(@error) Then
 			PixelSearch($ClientPos[0] + 409, $ClientPos[1] + 568, $ClientPos[0] + 409, $ClientPos[1] + 568, 0xCCBD17, 15)
 			If Not(@Error) Then
 			   ConsoleWrite("UP, ")
+				_Log("detected UP")
 			   _ArrayInsert($MoveArray, $Moves, "Up")
 			Else
 			   ConsoleWrite("DOWN, ")
+				_Log("detected DOWN")
 			   _ArrayInsert($MoveArray, $Moves, "Down")
 			EndIf
 			$Moves = $Moves + 1
@@ -77,9 +99,11 @@ While $Loop <= $Times
 			PixelSearch($ClientPos[0] + 389, $ClientPos[1] + 571, $ClientPos[0] + 489, $ClientPos[1] + 571, 0x87831D, 15)
 			If Not(@Error) Then
 			   ConsoleWrite("LEFT, ")
+				   _Log("detected LEFT")
 			   _ArrayInsert($MoveArray, $Moves, "Left")
 			Else
 			   ConsoleWrite("RIGHT, ")
+				   _Log("detected RIGHT")
 			   _ArrayInsert($MoveArray, $Moves, "Right")
 			EndIf
 			$Moves = $Moves + 1
@@ -156,9 +180,28 @@ Func _PressKey($sKey)
 	  WinActivate("Wizard101")
 	  WinWaitActive("Wizard101", "", 2)
    EndIf
+   _Log("Sending key " & $sKey)
    Send("{" & $sKey & " down}")
    Sleep(75)
    Send("{" & $sKey & " up}")
+EndFunc
+
+;Diagnostics: writes DanceBot_log.txt next to the script (and to the console if run from SciTE)
+Func _Log($sText)
+   ConsoleWrite($sText & @CRLF)
+   FileWriteLine(@ScriptDir & "\DanceBot_log.txt", @HOUR & ":" & @MIN & ":" & @SEC & " " & $sText)
+EndFunc
+
+;Logs the colour at every spot the bot checks, with the colour it expects, so mismatches are easy to see
+Func _LogPixels($aPos, $sLabel)
+   Local $s = $sLabel & " | "
+   $s &= "load(332,209)=" & Hex(PixelGetColor($aPos[0] + 332, $aPos[1] + 209), 6) & " [loading screen is 8B0C30] "
+   $s &= "dance(787,609)=" & Hex(PixelGetColor($aPos[0] + 787, $aPos[1] + 609), 6) & " [want EF0000] "
+   $s &= "vert(403,560)=" & Hex(PixelGetColor($aPos[0] + 403, $aPos[1] + 560), 6) & " [want F4E940] "
+   $s &= "vert2(409,568)=" & Hex(PixelGetColor($aPos[0] + 409, $aPos[1] + 568), 6) & " [CCBD17] "
+   $s &= "horiz(415,571)=" & Hex(PixelGetColor($aPos[0] + 415, $aPos[1] + 571), 6) & " [want F1E516] "
+   $s &= "pet(271,555)=" & Hex(PixelGetColor($aPos[0] + 271, $aPos[1] + 555), 6) & " [want EF7EB8]"
+   _Log($s)
 EndFunc
 
 Func _Exit()
