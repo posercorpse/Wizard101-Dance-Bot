@@ -9,6 +9,11 @@
 ;Credits to Zachary King and Ben Coombe for this project
 ;Fix/Addon Release by St. Jimmy
 WinActivate("Wizard101")
+;Diagnostic startup popup: proves which file is running and whether the log can be written next to it
+Local $iLogTest = FileWriteLine(@ScriptDir & "\DanceBot_log.txt", "startup " & @HOUR & ":" & @MIN & ":" & @SEC)
+Local $sLogWhere = @ScriptDir & "\DanceBot_log.txt"
+If $iLogTest <> 1 Then $sLogWhere = @TempDir & "\DanceBot_log.txt  (script folder is NOT writable)"
+MsgBox(64, "Dance Bot DIAGNOSTIC build", "This is the diagnostic version." & @CRLF & @CRLF & "Running file: " & @ScriptFullPath & @CRLF & "Log file: " & $sLogWhere & @CRLF & @CRLF & "(closes itself in 20 seconds, or click OK)", 20)
 HotKeySet("q", "_Exit")
 Local $Loop = 1
 Local $Times = InputBox("Games to play", "Please enter current energy")
@@ -189,7 +194,9 @@ EndFunc
 ;Diagnostics: writes DanceBot_log.txt next to the script (and to the console if run from SciTE)
 Func _Log($sText)
    ConsoleWrite($sText & @CRLF)
-   FileWriteLine(@ScriptDir & "\DanceBot_log.txt", @HOUR & ":" & @MIN & ":" & @SEC & " " & $sText)
+   Local $sLine = @HOUR & ":" & @MIN & ":" & @SEC & " " & $sText
+   ;fall back to the temp folder if the script folder can't be written to
+   If FileWriteLine(@ScriptDir & "\DanceBot_log.txt", $sLine) <> 1 Then FileWriteLine(@TempDir & "\DanceBot_log.txt", $sLine)
 EndFunc
 
 ;Logs the colour at every spot the bot checks, with the colour it expects, so mismatches are easy to see
