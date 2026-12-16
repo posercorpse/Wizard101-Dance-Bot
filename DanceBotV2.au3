@@ -8,6 +8,10 @@
 #include <Array.au3>
 #include <Misc.au3>
 #include <ScreenCapture.au3>
+;Where the dance arrow sits, measured from real screenshots: offsets from the top-left of the game window
+Global Const $ARROW_X = 408
+Global Const $ARROW_Y = 576
+Global $gSnaps = 0
 ;Credits to Zachary King and Ben Coombe for this project
 ;Fix/Addon Release by St. Jimmy
 WinActivate("Wizard101")
@@ -17,14 +21,14 @@ If _Singleton("DanceBotV2Diag", 1) = 0 Then
    Exit
 EndIf
 ;CALIBRATION: saves screenshots of the arrow area into a "captures" folder so detection can be tuned. Set to False to turn off.
-Local $Calibrate = True
+Local $Calibrate = False
 Local $iCaps = 0
 Local $tCap = TimerInit()
 ;Diagnostic startup popup: proves which file is running and whether the log can be written next to it
 Local $iLogTest = FileWriteLine(@ScriptDir & "\DanceBot_log.txt", "startup " & @HOUR & ":" & @MIN & ":" & @SEC)
 Local $sLogWhere = @ScriptDir & "\DanceBot_log.txt"
 If $iLogTest <> 1 Then $sLogWhere = @TempDir & "\DanceBot_log.txt  (script folder is NOT writable)"
-MsgBox(64, "Dance Bot DIAGNOSTIC build", "This is the diagnostic version." & @CRLF & @CRLF & "Running file: " & @ScriptFullPath & @CRLF & "Log file: " & $sLogWhere & @CRLF & @CRLF & "(closes itself in 20 seconds, or click OK)", 20)
+MsgBox(64, "Dance Bot build v3 - new arrow detection", "This is build v3 (new arrow detection)." & @CRLF & @CRLF & "Running file: " & @ScriptFullPath & @CRLF & "Log file: " & $sLogWhere & @CRLF & @CRLF & "(closes itself in 20 seconds, or click OK)", 20)
 HotKeySet("q", "_Exit")
 Local $Loop = 1
 Local $Times = InputBox("Games to play", "Please enter current energy")
@@ -35,7 +39,7 @@ $Times = Floor($Times/$Age)
 Local $Energy = InputBox("Do you want to buy energy when you run out?", "Y or N")
 WinActivate("Wizard101")
 Local $ClientPos = WinGetPos("Wizard101")
-_Log("DIAGNOSTIC BUILD (fix-directional-inputs). Window x,y,w,h = " & $ClientPos[0] & "," & $ClientPos[1] & "," & $ClientPos[2] & "," & $ClientPos[3])
+_Log("BUILD v3 new arrow detection (fix-directional-inputs). Window x,y,w,h = " & $ClientPos[0] & "," & $ClientPos[1] & "," & $ClientPos[2] & "," & $ClientPos[3])
 While $Loop <= $Times
    Send("x")
    Sleep(300)
@@ -73,7 +77,7 @@ While $Loop <= $Times
    ConsoleWrite("Entering Dance... ")
    _Log("Load screen over, waiting for dance to load")
    Local $tWait = TimerInit()
-   While Not PixelGetColor($ClientPos[0] + 787, $ClientPos[1] + 609) = 0xEF0000
+   While (Not _IsRed(PixelGetColor($ClientPos[0] + 787, $ClientPos[1] + 609))) And (TimerDiff($tWait) < 20000)
 	  If TimerDiff($tWait) > 3000 Then
 		 _LogPixels($ClientPos, "still waiting for dance to load")
 		 $tWait = TimerInit()
@@ -87,78 +91,69 @@ While $Loop <= $Times
 	  _ScreenCapture_Capture(@ScriptDir & "\captures\00_full_window.png", $ClientPos[0], $ClientPos[1], $ClientPos[0] + $ClientPos[2], $ClientPos[1] + $ClientPos[3], False)
    EndIf
    For $Round = 2 to 6
-	  Local $Moves = 0
-	  Local $tLog = TimerInit()
-	  _Log("Round " & $Round & ": looking for " & ($Round + 1) & " moves")
-	  While $Moves <= $Round
-		 If TimerDiff($tLog) > 3000 Then
-			_LogPixels($ClientPos, "round " & $Round & ", no new move for 3s (moves so far: " & $Moves & ")")
-			$tLog = TimerInit()
-		 EndIf
-		 If $Calibrate And $iCaps < 60 And TimerDiff($tCap) > 250 Then
-			$iCaps += 1
-			_ScreenCapture_Capture(@ScriptDir & "\captures\r" & $Round & "_" & StringFormat("%03d", $iCaps) & "_" & @HOUR & @MIN & @SEC & ".png", $ClientPos[0] + 260, $ClientPos[1] + 440, $ClientPos[0] + 560, $ClientPos[1] + 630, False)
-			$tCap = TimerInit()
-		 EndIf
-		 PixelSearch($ClientPos[0] + 403, $ClientPos[1] + 560, $ClientPos[0] + 403, $ClientPos[1] + 560, 0xF4E940, 15)
-		 If Not(@error) Then
-			PixelSearch($ClientPos[0] + 409, $ClientPos[1] + 568, $ClientPos[0] + 409, $ClientPos[1] + 568, 0xCCBD17, 15)
-			If Not(@Error) Then
-			   ConsoleWrite("UP, ")
-				_Log("detected UP")
-			   _ArrayInsert($MoveArray, $Moves, "Up")
-			Else
-			   ConsoleWrite("DOWN, ")
-				_Log("detected DOWN")
-			   _ArrayInsert($MoveArray, $Moves, "Down")
-			EndIf
-			$Moves = $Moves + 1
-			Sleep(200)
-		 EndIf
-		 PixelSearch($ClientPos[0] + 415, $ClientPos[1] + 571, $ClientPos[0] + 415, $ClientPos[1] + 571, 0xF1E516, 15)
-		 If Not(@error) Then
-			;second break point fixed 7-20-19 St. Jimmy
-			;BREAK POINT REVERTED TO ORIGINAL 10-16-20 BY ST.JIMMY FOR 2020 SPRING/SUMMER UPDATE
-			;If break point here, replace current line with line below.
-			;PixelSearch($ClientPos[0] + 400, $ClientPos[1] + 582, $ClientPos[0] + 400, $ClientPos[1] + 582, 0x978917, 15)
-			PixelSearch($ClientPos[0] + 389, $ClientPos[1] + 571, $ClientPos[0] + 489, $ClientPos[1] + 571, 0x87831D, 15)
-			If Not(@Error) Then
-			   ConsoleWrite("LEFT, ")
-				   _Log("detected LEFT")
-			   _ArrayInsert($MoveArray, $Moves, "Left")
-			Else
-			   ConsoleWrite("RIGHT, ")
-				   _Log("detected RIGHT")
-			   _ArrayInsert($MoveArray, $Moves, "Right")
-			EndIf
-			$Moves = $Moves + 1
-			Sleep(200)
-		 EndIf
-	  WEnd
-	  Sleep(400)
-	  For $i = 0 to $Moves
-		 If $MoveArray[$i] == "Down" Then
-			ConsoleWrite("Sending Down, ")
-			_PressKey("s")
-			$Delay = Random(250,450)
-			Sleep($Delay)
-		 ElseIf $MoveArray[$i] == "Up" Then
-			ConsoleWrite("Sending Up, ")
-			_PressKey("w")
-			$Delay = Random(250,450)
-			Sleep($Delay)
-		 ElseIf $MoveArray[$i] == "Right" Then
-			ConsoleWrite("Sending Right, ")
-			_PressKey("d")
-			$Delay = Random(250,450)
-			Sleep($Delay)
-		 ElseIf $MoveArray[$i] == "Left" Then
-			ConsoleWrite("Sending Left, ")
-			_PressKey("a")
-			$Delay = Random(250,450)
-			Sleep($Delay)
-		 EndIf
-	  Next
+      Local $Moves = 0
+      Local $MoveArray[7]      ; fresh list every round (the old one carried moves over from earlier rounds)
+      For $ci = 0 To 6
+         $MoveArray[$ci] = ""
+      Next
+      Local $bSeen = False     ; True while an arrow we already counted is still on screen
+      Local $tSeen = TimerInit()
+      Local $tLog = TimerInit()
+      Local $tRead = TimerInit()
+      Local $sDir = ""
+      _Log("Round " & $Round & ": looking for " & ($Round + 1) & " moves")
+      While $Moves <= $Round
+         If TimerDiff($tLog) > 3000 Then
+            _LogPixels($ClientPos, "round " & $Round & ", no new move for 3s (moves so far: " & $Moves & ")")
+            _SnapStuck($ClientPos)
+            If $Moves >= 1 And _GoVisible($ClientPos) Then
+               _Log("GO! is showing but only " & $Moves & " of " & ($Round + 1) & " arrows were read, moving on with what we have")
+               ExitLoop
+            EndIf
+            $tLog = TimerInit()
+         EndIf
+         If $Calibrate And $iCaps < 60 And TimerDiff($tCap) > 250 Then
+            $iCaps += 1
+            _ScreenCapture_Capture(@ScriptDir & "\captures\r" & $Round & "_" & StringFormat("%03d", $iCaps) & "_" & @HOUR & @MIN & @SEC & ".png", $ClientPos[0] + 260, $ClientPos[1] + 440, $ClientPos[0] + 560, $ClientPos[1] + 630, False)
+            $tCap = TimerInit()
+         EndIf
+         If $bSeen Then
+            ;wait for the arrow we just counted to go away, so one arrow is never counted twice
+            If (Not _ArrowPresent($ClientPos)) Or TimerDiff($tSeen) > 1200 Then $bSeen = False
+         Else
+            $tRead = TimerInit()
+            $sDir = _ReadArrow($ClientPos)
+            If $sDir <> "" Then
+               $MoveArray[$Moves] = $sDir
+               $Moves += 1
+               $bSeen = True
+               $tSeen = TimerInit()
+               $tLog = TimerInit()
+               _Log("detected " & StringUpper($sDir) & " (" & $Moves & " of " & ($Round + 1) & ", read took " & Round(TimerDiff($tRead)) & " ms)")
+            EndIf
+         EndIf
+         Sleep(10)
+      WEnd
+      ;wait for the green GO! banner before pressing anything (gives up after 4 seconds and presses anyway)
+      Local $tGo = TimerInit()
+      While (Not _GoVisible($ClientPos)) And (TimerDiff($tGo) < 4000)
+         Sleep(15)
+      WEnd
+      _Log("Round " & $Round & ": GO! after " & Round(TimerDiff($tGo)) & " ms, sending " & $Moves & " keys")
+      Sleep(250)
+      For $i = 0 To $Moves - 1
+         Switch $MoveArray[$i]
+            Case "Down"
+               _PressKey("s")
+            Case "Up"
+               _PressKey("w")
+            Case "Right"
+               _PressKey("d")
+            Case "Left"
+               _PressKey("a")
+         EndSwitch
+         Sleep(Random(250, 450, 1))
+      Next
    Next
    Sleep(2500)
    MouseClick("Left", $ClientPos[0] + 582, $ClientPos[1] + 536)
@@ -209,6 +204,81 @@ Func _PressKey($sKey)
    Send("{" & $sKey & " down}")
    Sleep(75)
    Send("{" & $sKey & " up}")
+EndFunc
+
+;Is this the yellow of a dance arrow? Thresholds measured from real screenshots of the game (bright and faded arrows)
+Func _IsYellow($iColor)
+   Local $r = BitAND(BitShift($iColor, 16), 0xFF)
+   Local $g = BitAND(BitShift($iColor, 8), 0xFF)
+   Local $b = BitAND($iColor, 0xFF)
+   Return ($r >= 160 And $g >= 145 And ($r - $b) >= 100 And ($r - $g) <= 35)
+EndFunc
+
+;Is this the red of the dance game's exit button?
+Func _IsRed($iColor)
+   Local $r = BitAND(BitShift($iColor, 16), 0xFF)
+   Local $g = BitAND(BitShift($iColor, 8), 0xFF)
+   Local $b = BitAND($iColor, 0xFF)
+   Return ($r >= 224 And $g <= 80 And $b <= 80)
+EndFunc
+
+;Yellow test for the pixel at (dx, dy) from the arrow centre
+Func _Y($aWin, $dx, $dy)
+   Return _IsYellow(PixelGetColor($aWin[0] + $ARROW_X + $dx, $aWin[1] + $ARROW_Y + $dy))
+EndFunc
+
+Func _ArrowPresent($aWin)
+   Return _Y($aWin, 0, 0)
+EndFunc
+
+;Reads the arrow in the circle: "Up", "Down", "Left", "Right", or "" when no arrow is showing or the read is not certain.
+;Step 1: a horizontal arrow is long along the middle row, a vertical one along the middle column.
+;Step 2: the thick part of the arrow (the head side) tells which way it points.
+Func _ReadArrow($aWin)
+   If Not _Y($aWin, 0, 0) Then Return ""
+   Local $d, $dx, $dy, $row = 0, $col = 0, $a = 0, $b = 0
+   For $d = -16 To 16 Step 2
+      If _Y($aWin, $d, 0) Then $row += 1
+      If _Y($aWin, 0, $d) Then $col += 1
+   Next
+   If $row - $col >= 4 Then
+      For $dy = -15 To 15 Step 3
+         For $dx = 2 To 6 Step 2
+            If _Y($aWin, -$dx, $dy) Then $a += 1
+            If _Y($aWin, $dx, $dy) Then $b += 1
+         Next
+      Next
+      If $a - $b >= 4 Then Return "Left"
+      If $b - $a >= 4 Then Return "Right"
+   ElseIf $col - $row >= 4 Then
+      For $dx = -15 To 15 Step 3
+         For $dy = 2 To 6 Step 2
+            If _Y($aWin, $dx, -$dy) Then $a += 1
+            If _Y($aWin, $dx, $dy) Then $b += 1
+         Next
+      Next
+      If $a - $b >= 4 Then Return "Up"
+      If $b - $a >= 4 Then Return "Down"
+   EndIf
+   Return ""
+EndFunc
+
+;Is the green GO! banner showing? (scans a line across the banner text)
+Func _GoVisible($aWin)
+   Local $x, $c, $n = 0
+   For $x = 380 To 440 Step 2
+      $c = PixelGetColor($aWin[0] + $x, $aWin[1] + 530)
+      If BitAND(BitShift($c, 8), 0xFF) >= 200 And BitAND(BitShift($c, 16), 0xFF) <= 90 And BitAND($c, 0xFF) <= 90 Then $n += 1
+   Next
+   Return ($n >= 3)
+EndFunc
+
+;Saves a screenshot of the game window when the bot seems stuck (max 6 per run) so it can be inspected afterwards
+Func _SnapStuck($aWin)
+   If $gSnaps >= 6 Then Return
+   $gSnaps += 1
+   DirCreate(@ScriptDir & "\captures")
+   _ScreenCapture_Capture(@ScriptDir & "\captures\stuck_" & $gSnaps & "_" & @HOUR & @MIN & @SEC & ".png", $aWin[0], $aWin[1], $aWin[0] + $aWin[2], $aWin[1] + $aWin[3], False)
 EndFunc
 
 ;Diagnostics: writes DanceBot_log.txt next to the script (and to the console if run from SciTE)
